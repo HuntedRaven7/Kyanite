@@ -1,0 +1,3 @@
+[Flatpak Preinstall org.blender.Blender]
+Branch=stable
+IsRuntime=false

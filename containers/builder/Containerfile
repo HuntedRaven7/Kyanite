@@ -1,0 +1,31 @@
+FROM archlinux:base
+
+RUN pacman -Syu --noconfirm --needed \
+      base-devel \
+      pacman-contrib \
+      namcap \
+      git \
+      sudo \
+      meson \
+      cargo \
+      rust \
+      go \
+      python3 \
+      jq \
+      rsync \
+      zstd \
+      gpg \
+    && pacman -Scc --noconfirm
+
+RUN useradd --create-home --shell /bin/bash builder \
+    && printf 'builder ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/builder \
+    && chmod 0440 /etc/sudoers.d/builder
+
+COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod 0755 /usr/local/bin/entrypoint.sh
+
+WORKDIR /work
+USER builder
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+CMD ["all"]

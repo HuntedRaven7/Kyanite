@@ -1,0 +1,7 @@
+# No sigstore keys are configured: images are pinned by registry digest.
+# The local repository is named explicitly and sigstore attachments are off.
+default-docker:
+  use-sigstore-attachments: false
+docker:
+  localhost/kyanite:
+    use-sigstore-attachments: false

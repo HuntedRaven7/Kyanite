@@ -1,0 +1,15 @@
+{
+  "default": [
+    { "type": "insecureAcceptAnything" }
+  ],
+  "transports": {
+    "docker": {
+      "localhost": [
+        { "type": "insecureAcceptAnything" }
+      ],
+      "localhost/kyanite": [
+        { "type": "insecureAcceptAnything" }
+      ]
+    }
+  }
+}

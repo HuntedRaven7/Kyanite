@@ -1,0 +1,18 @@
+# Agent-focused command-line tools installed once per Brewfile revision.
+# Formulas are removed only when a later image revision drops them from this set.
+brew "fzf"
+brew "ripgrep"
+brew "fd"
+brew "bat"
+brew "eza"
+brew "zoxide"
+brew "jq"
+brew "yq"
+brew "gh"
+brew "glab"
+brew "tmux"
+brew "git-delta"
+brew "lazygit"
+brew "starship"
+brew "glow"
+brew "htop"

@@ -1,0 +1,53 @@
+#compdef ujust
+#
+# Generated from /usr/share/ublue-os/just/00-entry.just at image build time.
+# The recipe and flag lists below are static snapshots; this script never
+# invokes just or any other dynamic shim when completing.
+
+_ujust() {
+    local -a recipes flags
+    recipes=(
+        '_default:list available commands'
+        'update:update the image, Flatpaks, and Homebrew'
+        'upgrade:alias for update'
+        'check-command:fail when a required command is missing'
+        'brew-status:report the user-owned Homebrew installation'
+        'flatpak-status:list system Flatpak remotes'
+        'bios:reboot into firmware setup'
+        'logs-this-boot:show this boot journal'
+        'logs-last-boot:show the previous boot journal'
+        'setup-agents:install and verify agent tooling'
+        'open-ubuntu:open the Ubuntu container shell'
+        'open-fedora:open the Fedora container shell'
+        'open-centos:open the CentOS container shell'
+        'flatpak-reinstall:reinstall declared Flatpaks'
+        'brew-reinstall:reinstall managed Homebrew packages'
+    )
+    flags=(
+        '--help:show help'
+        '--version:show version'
+        '--list:list recipes'
+        '--summary:list recipe names'
+        '--show:show a recipe'
+        '--edit:edit the justfile'
+        '--evaluate:evaluate a recipe'
+        '--dry-run:print commands without running'
+        '--justfile:use a different justfile'
+        '--working-directory:change directory first'
+        '--group:filter by group'
+        '--groups:list groups'
+        '--no-aliases:ignore aliases'
+        '--unsorted:preserve recipe order'
+        '--verbose:verbose output'
+        '--quiet:quiet output'
+        '--yes:assume yes'
+    )
+
+    if [[ "${words[CURRENT]}" == -* ]]; then
+        _describe -t flags 'ujust flags' flags
+    else
+        _describe -t recipes 'ujust recipes' recipes
+    fi
+}
+
+_ujust "$@"

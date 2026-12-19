@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# Install the OS-managed Brewfile set once per revision and remove formulae
+# that a newer revision drops from the managed set. Formulae the user installed
+# themselves are never touched.
+set -euo pipefail
+
+BREW_BIN=/home/linuxbrew/.linuxbrew/bin/brew
+BREWFILE_DIR=/usr/share/kyanite/homebrew/preinstall.d
+DATA_DIR="${XDG_DATA_HOME:-${HOME:-}/.local/share}/kyanite"
+STATE_FILE="${DATA_DIR}/brew-preinstall-state.json"
+PENDING_FILE="${DATA_DIR}/brew-preinstall.pending"
+
+skip() {
+    echo "kyanite-brew-preinstall: $1; skipping" >&2
+    exit 0
+}
+
+fail() {
+    echo "kyanite-brew-preinstall: $1" >&2
+    exit 1
+}
+
+# Only real login users own a Homebrew tree; system accounts and the GDM
+# greeter must not create state or install anything.
+[[ -n "${HOME:-}" ]] || skip "no HOME is set"
+[[ "$(id -u)" -ge 1000 ]] || skip "system user"
+case "${USER:-$(id -un)}" in
+    gdm|gdm3) skip "GDM session user" ;;
+esac
+
+[[ -x "${BREW_BIN}" ]] || skip "brew not found at ${BREW_BIN}"
+[[ -O "${BREW_BIN}" ]] || skip "brew is not owned by this user"
+[[ -d "${BREWFILE_DIR}" ]] || skip "no Brewfile directory at ${BREWFILE_DIR}"
+
+eval "$("${BREW_BIN}" shellenv)"
+
+mapfile -t brewfiles < <(find "${BREWFILE_DIR}" -maxdepth 1 -type f -name '*.Brewfile' -print | LC_ALL=C sort)
+(( ${#brewfiles[@]} > 0 )) || skip "no Brewfiles declared"
+
+# Hash the concatenated declarations so any Brewfile edit changes the revision.
+current_hash="$(cat "${brewfiles[@]}" | sha256sum | cut -d' ' -f1)"
+
+extract_entries() {
+    awk -v kind="$1" '
+        $1 == kind && $2 ~ /^"/ {
+            entry = $0
+            sub(/^[[:space:]]*[^[:space:]]+[[:space:]]+"/, "", entry)
+            sub(/".*$/, "", entry)
+            if (entry != "") print entry
+        }
+    ' "${brewfiles[@]}" | LC_ALL=C sort -u
+}
+
+current_packages="$(extract_entries brew)"
+current_casks="$(extract_entries cask)"
+current_taps="$(extract_entries tap)"
+
+json_array_values() {
+    sed -nE "/\"$1\"[[:space:]]*:/ {
+        s/^[^[]*\[//
+        s/\].*$//
+        s/\"//g
+        s/[[:space:]]*,[[:space:]]*/\n/g
+        p
+    }" "$2" | sed '/^[[:space:]]*$/d'
+}
+
+json_array() {
+    local item first=1 out='['
+    for item in "$@"; do
+        [[ -z "${item}" ]] && continue
+        item=${item//\\/\\\\}
+        item=${item//\"/\\\"}
+        if (( first )); then first=0; else out+=','; fi
+        out+="\"${item}\""
+    done
+    printf '%s]' "${out}"
+}
+
+# Re-assert trust on every run, before the hash early-exit: a cleared or
+# replaced trust file must not silently break future bundle operations.
+if brew trust --help >/dev/null 2>&1; then
+    brew trust --tap homebrew/core >/dev/null 2>&1 || true
+    while IFS= read -r tap; do
+        [[ -z "${tap}" ]] && continue
+        brew trust --tap "${tap}" >/dev/null 2>&1 \
+            || echo "kyanite-brew-preinstall: could not trust tap ${tap}" >&2
+    done <<< "${current_taps}"
+else
+    echo "kyanite-brew-preinstall: Homebrew has no trust subcommand; skipping tap trust" >&2
+fi
+
+previous_hash=""
+previous_packages=""
+previous_casks=""
+if [[ -r "${STATE_FILE}" ]]; then
+    previous_hash="$(sed -nE 's/.*"hash"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p' "${STATE_FILE}" | head -n1)"
+    previous_packages="$(json_array_values packages "${STATE_FILE}")"
+    previous_casks="$(json_array_values casks "${STATE_FILE}")"
+fi
+
+# A pending marker means the previous run failed partway through. Its state is
+# stale: do not take ownership of removals until a complete run has succeeded.
+if [[ -e "${PENDING_FILE}" ]]; then
+    echo "kyanite-brew-preinstall: previous run was incomplete; ignoring stale state" >&2
+    previous_hash=""
+    previous_packages=""
+    previous_casks=""
+fi
+
+if [[ "${previous_hash}" == "${current_hash}" ]]; then
+    echo "kyanite-brew-preinstall: Brewfiles unchanged (${current_hash:0:12}); nothing to do"
+    exit 0
+fi
+
+mkdir -p "${DATA_DIR}" || fail "cannot create ${DATA_DIR}"
+printf 'hash=%s\n' "${current_hash}" > "${PENDING_FILE}" || fail "cannot write pending marker"
+
+# Only a fully successful reconciliation clears the pending marker and writes
+# new state; failures leave it in place so the next run knows not to trust the
+# previous state file.
+cleanup() {
+    local rc=$?
+    if (( rc == 0 )); then
+        rm -f "${PENDING_FILE}"
+    fi
+}
+trap cleanup EXIT
+
+echo "kyanite-brew-preinstall: installing managed formulae from ${BREWFILE_DIR}"
+for brewfile in "${brewfiles[@]}"; do
+    brew bundle --file "${brewfile}" || fail "brew bundle failed for ${brewfile}"
+done
+
+uninstall_failed=0
+while IFS= read -r package; do
+    [[ -z "${package}" ]] && continue
+    grep -Fxq "${package}" <<< "${current_packages}" && continue
+    if brew list --formula "${package}" >/dev/null 2>&1; then
+        echo "kyanite-brew-preinstall: removing ${package} (no longer managed)"
+        brew uninstall --ignore-dependencies "${package}" || uninstall_failed=1
+    fi
+done <<< "${previous_packages}"
+
+while IFS= read -r cask; do
+    [[ -z "${cask}" ]] && continue
+    grep -Fxq "${cask}" <<< "${current_casks}" && continue
+    if brew list --cask "${cask}" >/dev/null 2>&1; then
+        echo "kyanite-brew-preinstall: removing cask ${cask} (no longer managed)"
+        brew uninstall --cask "${cask}" || uninstall_failed=1
+    fi
+done <<< "${previous_casks}"
+
+if (( uninstall_failed )); then
+    fail "one or more removals failed; state left untouched for retry"
+fi
+
+read -r -a package_list <<< "${current_packages}"
+read -r -a cask_list <<< "${current_casks}"
+state_tmp="${STATE_FILE}.tmp"
+{
+    printf '{\n'
+    printf '  "hash": "%s",\n' "${current_hash}"
+    printf '  "packages": %s,\n' "$(json_array "${package_list[@]}")"
+    printf '  "casks": %s\n' "$(json_array "${cask_list[@]}")"
+    printf '}\n'
+} > "${state_tmp}" || fail "cannot write state file"
+mv -f "${state_tmp}" "${STATE_FILE}" || fail "cannot commit state file"
+
+echo "kyanite-brew-preinstall: complete (${current_hash:0:12})"

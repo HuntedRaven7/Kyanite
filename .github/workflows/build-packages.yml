@@ -1,0 +1,50 @@
+name: Build packages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/**'
+      - 'containers/builder/**'
+      - 'scripts/packages/**'
+      - 'renovate.json5'
+  pull_request:
+    paths:
+      - 'packages/**'
+      - 'containers/builder/**'
+      - 'scripts/packages/**'
+      - 'renovate.json5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    name: packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y podman
+          cargo install just --locked
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Build builder image
+        run: podman build --file containers/builder/Containerfile --tag localhost/kyanite-builder:ci containers/builder
+
+      - name: Build repository
+        run: KYANITE_USE_BUILDER=1 KYANITE_BUILDER_IMAGE=localhost/kyanite-builder:ci just packages
+
+      # Artifact only: this workflow never publishes packages to a registry.
+      - name: Upload repository
+        uses: actions/upload-artifact@v4
+        with:
+          name: kyanite-packages-repo
+          path: packages/repo/
+          if-no-files-found: error

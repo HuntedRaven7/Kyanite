@@ -1,0 +1,28 @@
+# bash completion for ujust
+#
+# Generated from /usr/share/ublue-os/just/00-entry.just at image build time.
+# The recipe and flag lists below are static snapshots; this script never
+# invokes just or any other dynamic shim when completing.
+
+_ujust() {
+    local cur recipes flags
+    COMPREPLY=()
+
+    if declare -F _init_completion >/dev/null 2>&1; then
+        _init_completion || return
+        cur="${COMP_WORDS[COMP_CWORD]}"
+    else
+        cur="${COMP_WORDS[COMP_CWORD]}"
+    fi
+
+    recipes='_default update upgrade check-command brew-status flatpak-status bios logs-this-boot logs-last-boot setup-agents open-ubuntu open-fedora open-centos flatpak-reinstall brew-reinstall'
+    flags='--help --version --list --summary --show --edit --evaluate --dry-run --justfile --working-directory --group --groups --no-aliases --unsorted --verbose --quiet --yes -f -l -n -q -s -u -v -h'
+
+    if [[ "${cur}" == -* ]]; then
+        COMPREPLY=( $(compgen -W "${flags}" -- "${cur}") )
+    else
+        COMPREPLY=( $(compgen -W "${recipes}" -- "${cur}") )
+    fi
+}
+
+complete -F _ujust ujust
