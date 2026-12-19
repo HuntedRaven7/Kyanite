@@ -21,13 +21,25 @@ jobs:
           ref: ${{ github.event.pull_request.head.ref }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Install tools
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y podman
+
+      - name: Build builder image
+        run: podman build --file containers/builder/Containerfile --tag localhost/kyanite-builder:ci containers/builder
+
       # The script is the only entry point: it reads
       # scripts/packages/no-updpkgsums and never runs generic updpkgsums on
       # binary recipes or git-pinned packages.
       - name: Refresh allowed checksums
         run: |
-          podman run --rm -v "$PWD:/work" -w /work archlinux:base-devel \
-            bash -lc 'pacman -Sy --noconfirm pacman-contrib && scripts/packages/update-checksums.sh'
+          set -euxo pipefail
+          chmod -R a+rwX packages scripts/packages
+          podman run --rm --userns keep-id --entrypoint bash \
+            -v "$PWD:/work" -w /work localhost/kyanite-builder:ci \
+            -lc 'scripts/packages/update-checksums.sh'
 
       - name: Commit only allowed recipe changes
         run: |

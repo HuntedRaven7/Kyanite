@@ -30,6 +30,7 @@ jobs:
       - name: Validate mkosi configs
         run: |
           set -euxo pipefail
+          mkdir -p packages/repo
           mkosi cat-config --debug --profile=base,bootc
           mkosi cat-config --debug --profile=workstation,bootc
 

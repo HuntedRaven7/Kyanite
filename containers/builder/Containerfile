@@ -7,14 +7,13 @@ RUN pacman -Syu --noconfirm --needed \
       git \
       sudo \
       meson \
-      cargo \
       rust \
       go \
       python3 \
       jq \
       rsync \
       zstd \
-      gpg \
+      gnupg \
     && pacman -Scc --noconfirm
 
 RUN useradd --create-home --shell /bin/bash builder \

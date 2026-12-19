@@ -61,10 +61,10 @@ Do not claim a result for a command you did not run. If the harness forbids agen
 
 | Check | CI | Local-only |
 | --- | --- | --- |
-| `just check` (`mkosi cat-config` for `base,bootc` and `workstation,bootc`, then `just test` = BATS + pytest), plus `just lint` (bootc container lint) | Yes, on every PR (`.github/workflows/ci.yml`) | Also runnable locally; required before hand-off. |
+| `just check` (`mkosi cat-config` for `base,bootc` and `workstation,bootc`, then `just test` = BATS + pytest), plus `just lint` (bootc container lint) | Yes, on every PR (`.github/workflows/ci.yml`); CI builds `packages/repo` with the builder image before mkosi config validation | Also runnable locally; required before hand-off. |
 | Package repository before image builds | Yes: `build-packages.yml` and `build-images.yml` build `localhost/kyanite-builder:ci` from `containers/builder/Containerfile`, then run `KYANITE_USE_BUILDER=1 KYANITE_BUILDER_IMAGE=localhost/kyanite-builder:ci just packages` before any image build; E2E generates `packages/repo` in its temporary copy before `just build base` | Reproduce with `just packages`, or with the same `KYANITE_USE_BUILDER=1 KYANITE_BUILDER_IMAGE=...` variables when testing the builder path. |
 | Image builds (`build-images.yml`) and package builds (`build-packages.yml`) | Yes, on relevant changes | Reproduce locally when debugging. |
-| Checksum refresh preparation (`update-checksums.yml`) | Yes, produces a PR for review | Local verification with `scripts/packages/update-checksums.sh`. |
+| Checksum refresh preparation (`update-checksums.yml`) | Yes: builds `localhost/kyanite-builder:ci` and runs `scripts/packages/update-checksums.sh` in it via `podman run --userns keep-id` (unprivileged, because `makepkg` refuses root); produces a PR for review | Local verification with `scripts/packages/update-checksums.sh`, preferably in the builder image. |
 | QEMU E2E (`e2e-qemu.yml`) | Yes, where the runner provides virtualization | Local QEMU runs for boot/initramfs/ComposeFS debugging. |
 | Secret-backed signing, registry publishing | Not on untrusted PRs | Maintainer/CI with credentials only. |
 | Interactive debugging and host-specific failure reproduction | No | Yes. |

@@ -17,7 +17,7 @@ Packages that Arch does not provide, or that must be pinned independently of Arc
 | `claude-code` | `packages/claude-code/` | Claude CLI used by agent workflows; vendored so the binary is pinned and reproducible across images. |
 | `opencode-bin` | `packages/opencode-bin/` | opencode CLI binary, pinned the same way as the other agent tooling. |
 
-The reproducible build container is `containers/builder/{Containerfile,entrypoint.sh}`; the repository definition consumed by mkosi is `repos/kyanite.conf`. The repository build is `scripts/packages/build-all.sh` (invoked by `just packages`); the checksum helpers are `scripts/packages/update-checksums.sh` and `scripts/packages/no-updpkgsums`.
+The reproducible build container is `containers/builder/{Containerfile,entrypoint.sh}`; the repository definition consumed by mkosi is `repos/kyanite.conf`. The repository build is `scripts/packages/build-all.sh` (invoked by `just packages`); the checksum helpers are `scripts/packages/update-checksums.sh` and `scripts/packages/no-updpkgsums`. The builder image installs `rust` (which provides `cargo`) and `gnupg`, rather than separate `cargo` and `gpg` packages.
 
 ## Renovate strategy
 
@@ -45,7 +45,7 @@ The annotation must sit on the line described above; the manager matches file co
 * `packages/umbriel` is a Git source pinned by a Renovate-managed `_commit` and uses `b2sums=('SKIP')`; its integrity comes from the pinned commit, not a tarball sum.
 * **Never invent, estimate, or copy from memory a checksum, digest, or version value.** If upstream verification is unavailable, stop and escalate to a human. A version bump without a verified checksum is rejected.
 * Renovate's binary-package rule mirrors the binary exclusions with `automerge: false`; a human must confirm the artifact and checksums before the change lands.
-* The `update-checksums.yml` workflow can prepare a checksum refresh, but its output is still subject to human review before merge.
+* `.github/workflows/update-checksums.yml` builds `localhost/kyanite-builder:ci` from `containers/builder/Containerfile` and runs `scripts/packages/update-checksums.sh` inside it via `podman run --userns keep-id`. The container is unprivileged because `makepkg` refuses to run as root. Its output is still subject to human review before merge.
 
 ## Building the trusted local repository (unsigned by design)
 
@@ -73,7 +73,7 @@ KYANITE_PACKAGE_ARCH=x86_64 \
 just packages
 ```
 
-Both `.github/workflows/build-packages.yml` and `.github/workflows/build-images.yml` build `localhost/kyanite-builder:ci` from `containers/builder/Containerfile`, then run `KYANITE_USE_BUILDER=1 KYANITE_BUILDER_IMAGE=localhost/kyanite-builder:ci just packages` to generate `packages/repo` before any image build. The QEMU E2E harness generates the repository in its temporary source tree before building an image; see [testing.md](testing.md).
+`.github/workflows/ci.yml`, `.github/workflows/build-packages.yml`, and `.github/workflows/build-images.yml` build `localhost/kyanite-builder:ci` from `containers/builder/Containerfile`, then run `KYANITE_USE_BUILDER=1 KYANITE_BUILDER_IMAGE=localhost/kyanite-builder:ci just packages` to generate `packages/repo`. CI does this before `mkosi cat-config` validation and before any image build. The QEMU E2E harness generates the repository in its temporary source tree before building an image; see [testing.md](testing.md).
 
 mkosi consumes the result through `mkosi.conf.d/10-local-repo.conf` and `repos/kyanite.conf`, binding it into the image at `/var/cache/kyanite-repo`. The repository is **unsigned by design**: `repos/kyanite.conf` uses `SigLevel = Optional TrustAll` against the local `file:///var/cache/kyanite-repo/$arch` path. That trust is valid only because the repository is local and populated exclusively by this repo's build scripts. Never point this drop-in at a network mirror, never add third-party content to `packages/repo`, and do not weaken `mkosi.extra/etc/containers/policy.json` or the pacman trust configuration to make an unverified artifact installable.
 
