@@ -17,7 +17,7 @@ Packages that Arch does not provide, or that must be pinned independently of Arc
 | `claude-code` | `packages/claude-code/` | Claude CLI used by agent workflows; vendored so the binary is pinned and reproducible across images. |
 | `opencode-bin` | `packages/opencode-bin/` | opencode CLI binary, pinned the same way as the other agent tooling. |
 
-The reproducible build container is `containers/builder/{Containerfile,entrypoint.sh}`; the repository definition consumed by mkosi is `repos/kyanite.conf`. The repository build is `scripts/packages/build-all.sh` (invoked by `just packages`); the checksum helpers are `scripts/packages/update-checksums.sh` and `scripts/packages/no-updpkgsums`. The builder image installs `rust` (which provides `cargo`) and `gnupg`, rather than separate `cargo` and `gpg` packages.
+The reproducible build container is `containers/builder/{Containerfile,entrypoint.sh}`; the repository definition consumed by mkosi is `repos/kyanite.conf`. The repository build is `scripts/packages/build-all.sh` (invoked by `just packages`); the checksum helpers are `scripts/packages/update-checksums.sh` and `scripts/packages/no-updpkgsums`. The builder image installs `rust` (which provides `cargo`) and `gnupg`, rather than separate `cargo` and `gpg` packages. When Podman is used, `build-all.sh` passes `--userns keep-id` on each `run` invocation so `makepkg` executes unprivileged as the mapped host user.
 
 ## Renovate strategy
 

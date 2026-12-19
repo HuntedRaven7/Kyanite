@@ -75,8 +75,10 @@ if ((${#package_dirs[@]} == 0)); then
 fi
 
 if [[ "${KYANITE_USE_BUILDER:-0}" == "1" ]]; then
+    run_opts=()
     if command -v podman >/dev/null 2>&1; then
-        engine=(podman --userns keep-id)
+        engine=(podman)
+        run_opts=(--userns keep-id)
     elif command -v docker >/dev/null 2>&1; then
         engine=(docker)
     else
@@ -86,7 +88,7 @@ if [[ "${KYANITE_USE_BUILDER:-0}" == "1" ]]; then
 
     for dir in "${package_dirs[@]}"; do
         local_rel="${dir#"$ROOT"/}"
-        "${engine[@]}" run --rm \
+        "${engine[@]}" run --rm "${run_opts[@]}" \
             -v "$ROOT:/work" \
             -v "$PACKAGES_ROOT:/repo-out" \
             -e KYANITE_ROOT=/work \
@@ -94,7 +96,7 @@ if [[ "${KYANITE_USE_BUILDER:-0}" == "1" ]]; then
             -e "KYANITE_PACKAGE_ARCH=$ARCH" \
             "$BUILDER_IMAGE" build "$local_rel"
     done
-    "${engine[@]}" run --rm \
+    "${engine[@]}" run --rm "${run_opts[@]}" \
         -v "$ROOT:/work" \
         -v "$PACKAGES_ROOT:/repo-out" \
         -e KYANITE_ROOT=/work \
