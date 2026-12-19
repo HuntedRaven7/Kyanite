@@ -87,7 +87,7 @@ repo_add() {
 }
 
 build_all() {
-    pacman -Sy --noconfirm
+    sudo pacman -Sy --noconfirm
     local dir
     while IFS= read -r dir; do
         build_package "$dir"
@@ -98,7 +98,7 @@ build_all() {
 case "${1:-all}" in
     build)
         [[ $# -eq 2 ]] || usage
-        pacman -Sy --noconfirm
+        sudo pacman -Sy --noconfirm
         build_package "$2"
         ;;
     repo)
