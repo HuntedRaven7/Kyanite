@@ -38,7 +38,7 @@ deps_available() {
         dep="${dep%%=*}"
         dep="${dep//[[:space:]]/}"
         [[ -n "$dep" ]] || continue
-        pacman -Si "$dep" >/dev/null 2>&1 || return 1
+        pacman -Qi "$dep" >/dev/null 2>&1 || return 1
     done < <(sed -n -E 's/^[[:space:]]*(depends|makedepends|checkdepends) = //p' "$dir/.SRCINFO")
     return 0
 }

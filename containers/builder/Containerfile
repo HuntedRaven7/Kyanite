@@ -14,6 +14,58 @@ RUN pacman -Syu --noconfirm --needed \
       rsync \
       zstd \
       gnupg \
+      alsa-lib \
+      cairo \
+      clang \
+      cmake \
+      curl \
+      dbus \
+      gcc-libs \
+      glib2 \
+      glibc \
+      go-md2man \
+      gtk3 \
+      gtk4 \
+      gtk4-layer-shell \
+      jemalloc \
+      lcms2 \
+      libdisplay-info \
+      libdrm \
+      libei \
+      libgcc \
+      libglvnd \
+      libinput \
+      libnotify \
+      libstdc++ \
+      libxcb \
+      libxkbcommon \
+      libxss \
+      make \
+      mesa \
+      ninja \
+      nlohmann-json \
+      nss \
+      openssl-3 \
+      ostree \
+      pango \
+      pixman \
+      pkgconf \
+      polkit \
+      ripgrep \
+      shaderc \
+      skopeo \
+      spirv-headers \
+      systemd \
+      systemd-libs \
+      tomlplusplus \
+      vulkan-headers \
+      vulkan-icd-loader \
+      wayland \
+      wayland-protocols \
+      wlroots0.20 \
+      xcb-util-wm \
+      xorg-xwayland \
+      zlib \
     && pacman -Scc --noconfirm
 
 RUN useradd --create-home --shell /bin/bash builder \
