@@ -39,7 +39,9 @@ jobs:
         run: podman build --file containers/builder/Containerfile --tag localhost/kyanite-builder:ci containers/builder
 
       - name: Build repository
-        run: KYANITE_USE_BUILDER=1 KYANITE_BUILDER_IMAGE=localhost/kyanite-builder:ci just packages
+        run: |
+          chmod -R a+rwX packages
+          KYANITE_USE_BUILDER=1 KYANITE_BUILDER_IMAGE=localhost/kyanite-builder:ci just packages
 
       # Artifact only: this workflow never publishes packages to a registry.
       - name: Upload repository
