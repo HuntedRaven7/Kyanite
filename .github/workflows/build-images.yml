@@ -35,6 +35,7 @@ jobs:
 
       - name: Build packages
         run: |
+          mkdir -p packages/repo
           chmod -R a+rwX packages
           KYANITE_USE_BUILDER=1 KYANITE_BUILDER_IMAGE=localhost/kyanite-builder:ci just packages
 
