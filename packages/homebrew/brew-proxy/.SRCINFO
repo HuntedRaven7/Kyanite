@@ -1,0 +1,22 @@
+pkgbase = brew-proxy
+	pkgdesc = DBus-activated proxy service for a more secure Homebrew setup on Linux
+	pkgver = 0.4.0
+	pkgrel = 1
+	url = https://codeberg.org/HastD/brew-proxy
+	install = brew-proxy.install
+	arch = x86_64
+	license = Apache-2.0
+	license = CC0-1.0
+	license = MIT
+	makedepends = meson
+	makedepends = cargo
+	makedepends = rust
+	source = https://codeberg.org/HastD/brew-proxy/archive/v0.4.0.zip
+	source = 40-brew-proxy.preset
+	sha512sums = a45129e79861a3d14b670ab693fa35e382ea2ce3676bab0bd30eda6eca65139516dc04bccf40a13f54459687ad8c48e3b8b46b1e49d4cfb63e3ca5a0c5b9253f
+	sha512sums = f2c8e680a27a158c1c9980c6e64e6eeccf43cd6efe89f362409f51f9fb8f19c57cd390285e5c12f8a3188dff432bcda800270b1bea24bb7fd5927f5f238a334b
+
+pkgname = brew-proxy
+	depends = homebrew
+	depends = dbus
+	depends = polkit

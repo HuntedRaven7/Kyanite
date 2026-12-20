@@ -1,0 +1,90 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:best-practices"
+  ],
+  "description": "Kyanite dependency updates: Arch PKGBUILD pins, pinned Umbriel commits, and digest-pinned quadlet images.",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "PKGBUILD pkgver annotated with datasource, depName, and optional registryUrl",
+      "managerFilePatterns": [
+        "**/PKGBUILD"
+      ],
+      "matchStrings": [
+        "pkgver=(?<currentValue>[^\\s#]+)[ \\t]+#[ \\t]*renovate:[ \\t]*datasource=(?<datasource>[^\\s]+)[ \\t]+depName=(?<depName>[^\\s]+)(?:[ \\t]+registryUrl=(?<registryUrl>[^\\s]+))?"
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "Umbriel source pin as a gitHash update",
+      "managerFilePatterns": [
+        "**/PKGBUILD"
+      ],
+      "matchStrings": [
+        "_commit=(?<currentValue>[0-9a-fA-F]{40})[ \\t]+#[ \\t]*renovate:[ \\t]*datasource=github-commits[ \\t]+depName=noctalia-dev/umbriel"
+      ],
+      "datasourceTemplate": "github-commits",
+      "depNameTemplate": "noctalia-dev/umbriel",
+      "versioningTemplate": "gitHash"
+    },
+    {
+      "customType": "regex",
+      "description": "Quadlet Image= digest pin with a preceding renovate datasource/depName comment",
+      "managerFilePatterns": [
+        "**/*.container",
+        "**/*.image",
+        "**/*.pod",
+        "**/*.kube"
+      ],
+      "matchStrings": [
+        "#[ \\t]*renovate:[ \\t]*datasource=docker[ \\t]+depName=(?<depName>[^\\s]+)[ \\t]*(?:\\r?\\n[ \\t]*#[^\\n]*)*\\r?\\n[ \\t]*Image=[^\\n@]+@(?<currentDigest>sha256:[0-9a-f]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Group Arch package version bumps into one reviewable PR",
+      "matchFileNames": [
+        "**/PKGBUILD"
+      ],
+      "groupName": "Arch packages",
+      "groupSlug": "arch-packages"
+    },
+    {
+      "description": "Digest-only container image updates are safe to automerge",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "Binary packages with paired checksums never automerge; a human must verify upstream artifacts",
+      "matchPackageNames": [
+        "brave-origin-bin",
+        "claude-code",
+        "opencode-bin",
+        "shim-signed-bin",
+        "voxtype-bin",
+        "voxtype-bin-rc"
+      ],
+      "automerge": false
+    }
+  ],
+  "ignorePaths": [
+    "**/mkosi.output/**",
+    "**/mkosi.cache/**",
+    "**/mkosi.tools/**",
+    "**/mkosi.builddir/**",
+    "**/.cache/**",
+    "**/dist/**",
+    "packages/repo/**"
+  ]
+}

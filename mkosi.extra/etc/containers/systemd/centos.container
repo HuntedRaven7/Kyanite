@@ -1,0 +1,14 @@
+[Unit]
+Description=CentOS Stream toolbox container
+
+[Container]
+# renovate: datasource=docker depName=quay.io/centos/centos
+Image=quay.io/centos/centos@sha256:cd6f26541b81c79888f35ef10f0df31add383717774d84f3b73cec3d742f1a01
+ContainerName=kyanite-centos
+TTY=true
+OpenStdin=true
+Exec=/usr/bin/sleep infinity
+Restart=unless-stopped
+
+[Install]
+WantedBy=default.target

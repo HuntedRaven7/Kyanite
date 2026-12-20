@@ -1,0 +1,17 @@
+mkosi.output/
+mkosi.cache/
+mkosi.tools/
+mkosi.builddir/
+mkosi.version
+mkosi.local/
+mkosi.local.conf
+.mkosi-private/
+mkosi.key
+mkosi.crt
+mkosi.cer
+packages/repo/
+.cache/
+*.img
+cosign.key
+__pycache__
+.pytest_cache

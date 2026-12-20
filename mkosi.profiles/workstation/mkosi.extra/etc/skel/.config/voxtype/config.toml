@@ -1,0 +1,23 @@
+# Voxtype skeleton configuration copied into new home directories.
+# All settings can be overridden with CLI flags or edited by the user.
+
+state_file = "auto"
+
+[hotkey]
+# Use compositor keybindings by default; evdev hotkeys need input group access.
+enabled = false
+key = "SCROLLLOCK"
+modifiers = []
+mode = "push_to_talk"
+
+[audio]
+device = "default"
+sample_rate = 16000
+max_duration_secs = 60
+
+[whisper]
+mode = "local"
+model = "base.en"
+language = "en"
+translate = false
+on_demand_loading = false

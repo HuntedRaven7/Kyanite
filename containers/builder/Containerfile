@@ -1,0 +1,82 @@
+FROM archlinux:base
+
+RUN pacman -Syu --noconfirm --needed \
+      base-devel \
+      pacman-contrib \
+      namcap \
+      git \
+      sudo \
+      meson \
+      rust \
+      go \
+      python3 \
+      jq \
+      rsync \
+      zstd \
+      gnupg \
+      alsa-lib \
+      cairo \
+      clang \
+      cmake \
+      curl \
+      dbus \
+      gcc-libs \
+      glib2 \
+      glibc \
+      go-md2man \
+      gtk3 \
+      gtk4 \
+      gtk4-layer-shell \
+      jemalloc \
+      lcms2 \
+      libdisplay-info \
+      libdrm \
+      libei \
+      libgcc \
+      libglvnd \
+      libinput \
+      libnotify \
+      libstdc++ \
+      libxcb \
+      libxkbcommon \
+      libxss \
+      make \
+      mesa \
+      ninja \
+      nlohmann-json \
+      nss \
+      openssl-3 \
+      ostree \
+      pango \
+      pixman \
+      pkgconf \
+      polkit \
+      ripgrep \
+      shaderc \
+      skopeo \
+      spirv-headers \
+      systemd \
+      systemd-libs \
+      tomlplusplus \
+      vulkan-headers \
+      vulkan-icd-loader \
+      wayland \
+      wayland-protocols \
+      wlroots0.20 \
+      xcb-util-wm \
+      xorg-xwayland \
+      zlib \
+    && pacman -Scc --noconfirm
+
+RUN useradd --create-home --shell /bin/bash builder \
+    && printf 'builder ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/builder \
+    && chmod 0440 /etc/sudoers.d/builder
+
+COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod 0755 /usr/local/bin/entrypoint.sh
+
+WORKDIR /work
+USER builder
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+CMD ["all"]

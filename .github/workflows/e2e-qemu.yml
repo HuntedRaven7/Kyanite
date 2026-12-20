@@ -1,0 +1,45 @@
+name: QEMU E2E
+
+# This workflow needs a self-hosted runner with /dev/kvm. GitHub-hosted runners
+# do not expose KVM; without it the bounded boot test is impractically slow.
+# Keep the label in sync with the runner that provides /dev/kvm.
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  boot:
+    name: boot
+    runs-on: [self-hosted, linux, kvm]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install QEMU prerequisites
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 qemu-utils python3-pytest podman
+          cargo install just --locked
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Set up mkosi
+        uses: systemd/mkosi@6176a8e85030ad57624d2ca2b659bdea1e6168b8
+
+      - name: Verify KVM is available
+        run: test -w /dev/kvm
+
+      - name: Run boot test
+        run: pytest -m e2e tests/e2e --basetemp=artifacts/e2e
+
+      - name: Upload serial logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-serial-logs
+          path: artifacts/e2e/**
+          if-no-files-found: ignore

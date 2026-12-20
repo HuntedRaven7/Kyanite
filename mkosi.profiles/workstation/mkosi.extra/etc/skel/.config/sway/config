@@ -1,0 +1,19 @@
+# Minimal Sway session used with greetd on Kyanite workstations.
+set $mod Mod4
+set $term ghostty
+
+bindsym $mod+Return exec $term
+bindsym $mod+d exec $term
+bindsym $mod+q kill
+bindsym $mod+Shift+e exec systemctl exit-graphical-session
+
+bar {
+    position bottom
+    status_command i3status
+}
+
+# Voxtype is launched by the user service; this only applies its keybindings.
+bindsym --no-repeat $mod+Shift+space exec voxtype record toggle
+bindsym $mod+Shift+comma exec voxtype status
+
+exec /usr/bin/voxtype

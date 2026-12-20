@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Finalise an Arch userspace for immutable bootc deployments.
+set -euo pipefail
+
+: "${SRCDIR:?mkosi must provide SRCDIR}"
+
+# Order matters: the ostree layout has to exist before dracut is configured.
+"$SRCDIR/build_scripts/bootc/ostree-layout.sh"
+"$SRCDIR/build_scripts/bootc/dracut-config.sh"
+
+# Keep the pacman database on the immutable /usr tree.
+mkdir -p /usr/lib/sysimage /var/lib
+if [[ -d /var/lib/pacman && ! -d /usr/lib/sysimage/pacman ]]; then
+    mv /var/lib/pacman /usr/lib/sysimage/pacman
+fi
+mkdir -p /usr/lib/sysimage/pacman
+
+pacman_conf=/etc/pacman.conf
+if [[ ! -f "$pacman_conf" ]]; then
+    printf '[options]\n' > "$pacman_conf"
+fi
+sed -i 's|^#\?DBPath *=.*|DBPath = /usr/lib/sysimage/pacman|' "$pacman_conf"
+if ! grep -q '^DBPath' "$pacman_conf"; then
+    grep -q '^\[options\]' "$pacman_conf" || printf '\n[options]\n' >> "$pacman_conf"
+    sed -i '/^\[options\]/a DBPath = /usr/lib/sysimage/pacman' "$pacman_conf"
+fi
+
+# multilib stays enabled in derived images, and pacman runs without its sandbox.
+if ! grep -q '^\[multilib\]' "$pacman_conf"; then
+    printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$pacman_conf"
+fi
+grep -q '^\[options\]' "$pacman_conf" || printf '\n[options]\n' >> "$pacman_conf"
+if ! grep -q '^DisableSandbox' "$pacman_conf"; then
+    sed -i '0,/^\[options\]/s/^\[options\]/[options]\nDisableSandbox/' "$pacman_conf"
+fi
+
+if command -v pacman-key >/dev/null 2>&1; then
+    pacman-key --init
+    pacman-key --populate archlinux
+fi
+
+mkdir -p /etc/environment.d /etc/profile.d
+printf 'HOME=/var/home\n' > /etc/environment.d/50-kyanite.conf
+printf 'export HOME=/var/home\n' > /etc/profile.d/kyanite-home.sh
+
+mkdir -p /usr/lib/tmpfiles.d
+cat > /usr/lib/tmpfiles.d/kyanite-home.conf <<'EOF'
+d /var/home 0755 root root -
+d /var/roothome 0700 root root -
+d /var/tmp 1777 root root -
+L /home - - - - var/home
+L /root - - - - var/roothome
+L /var/lib/pacman - - - - ../../usr/lib/sysimage/pacman
+EOF
+
+mkdir -p /etc/systemd/system
+ln -sfn /dev/null /etc/systemd/system/systemd-firstboot.service
+
+printf 'en_US.UTF-8 UTF-8\n' > /etc/locale.gen
+if command -v locale-gen >/dev/null 2>&1; then
+    locale-gen
+fi
+printf 'LANG=en_US.UTF-8\n' > /etc/locale.conf
+
+for helper in /usr/bin/newuidmap /usr/bin/newgidmap; do
+    if [[ -f "$helper" ]]; then
+        chmod 4755 "$helper"
+    fi
+done
+
+mkdir -p /usr/lib/bootc/install
+cat > /usr/lib/bootc/install/50-kyanite.toml <<'EOF'
+[install]
+bootloader = "systemd"
+
+[install.filesystem.root]
+type = "ext4"
+EOF

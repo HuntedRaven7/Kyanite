@@ -1,0 +1,72 @@
+name: Update checksums
+
+on:
+  pull_request:
+    paths:
+      - 'packages/**/PKGBUILD'
+
+permissions:
+  contents: write
+
+jobs:
+  checksums:
+    name: checksums
+    # Updating a PR branch needs its token; forks cannot be written to.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install tools
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y podman
+
+      - name: Build builder image
+        run: podman build --file containers/builder/Containerfile --tag localhost/kyanite-builder:ci containers/builder
+
+      # The script is the only entry point: it reads
+      # scripts/packages/no-updpkgsums and never runs generic updpkgsums on
+      # binary recipes or git-pinned packages.
+      - name: Refresh allowed checksums
+        run: |
+          set -euxo pipefail
+          chmod -R a+rwX packages scripts/packages
+          podman run --rm --userns keep-id --entrypoint bash \
+            -v "$PWD:/work" -w /work localhost/kyanite-builder:ci \
+            -lc 'scripts/packages/update-checksums.sh'
+
+      - name: Commit only allowed recipe changes
+        run: |
+          set -euo pipefail
+          git config user.name "kyanite-ci"
+          git config user.email "ci@users.noreply.github.com"
+
+          mapfile -t excluded < <(grep -Ev '^[[:space:]]*(#|$)' scripts/packages/no-updpkgsums)
+          keep=()
+          while IFS= read -r file; do
+            dir="$(dirname "$file")"
+            skip=0
+            for pattern in "${excluded[@]}"; do
+              # shellcheck disable=SC2254 # no-updpkgsums entries are bash globs
+              case "$dir" in $pattern) skip=1 ;; esac
+            done
+            if [ "$skip" -eq 0 ]; then
+              keep+=("$file")
+            fi
+          done < <(git diff --name-only -- \
+            'packages/*/PKGBUILD' 'packages/*/.SRCINFO' \
+            'packages/*/*/PKGBUILD' 'packages/*/*/.SRCINFO')
+
+          if [ "${#keep[@]}" -eq 0 ]; then
+            echo "No checksum updates outside excluded packages."
+            exit 0
+          fi
+          git add -- "${keep[@]}"
+          git commit -m "chore(packages): refresh allowed checksums"
+          git push origin HEAD:"${{ github.event.pull_request.head.ref }}"

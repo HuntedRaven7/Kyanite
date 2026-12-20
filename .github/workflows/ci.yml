@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y bats jq podman shellcheck python3-pytest
+          cargo install just --locked
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Set up mkosi
+        uses: systemd/mkosi@6176a8e85030ad57624d2ca2b659bdea1e6168b8
+
+      - name: Validate mkosi configs
+        run: |
+          set -euxo pipefail
+          mkdir -p packages/repo
+          mkosi cat-config --debug --profile=base,bootc
+          mkosi cat-config --debug --profile=workstation,bootc
+
+      - name: Run checks
+        run: just check 2>&1 | tee "$RUNNER_TEMP/kyanite-test.log"
+
+      - name: Upload test log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-test-logs
+          path: ${{ runner.temp }}/kyanite-test.log
+          if-no-files-found: ignore
+
+      # The literals are assembled at runtime so this workflow never contains
+      # the names it rejects; this check fails the build if any file does.
+      - name: Reject forbidden names
+        shell: bash
+        run: |
+          set -euo pipefail
+          first="$(printf '%s' 'om''archy')"
+          second="$(printf '%s' 'oma''com')"
+          third="$(printf '%s' 'ameth''yris')"
+          fourth="$(printf '%s' 'mkosi-arch''-bootc')"
+          hits="$(grep -rInIiE \
+            -e "$first" -e "$second" -e "$third" -e "$fourth" \
+            --exclude-dir=.git -- . || true)"
+          if [[ -n "$hits" ]]; then
+            printf 'forbidden names found:\n%s\n' "$hits" >&2
+            exit 1
+          fi

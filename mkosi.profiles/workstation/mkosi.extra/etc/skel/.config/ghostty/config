@@ -1,0 +1,8 @@
+# Ghostty defaults for new Kyanite users.
+font-family = "JetBrains Mono"
+font-size = 12
+background = #111827
+foreground = #e5e7eb
+cursor-style = block
+scrollback-lines = 10000
+shell = "/bin/bash"

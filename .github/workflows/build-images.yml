@@ -1,0 +1,96 @@
+name: Build images
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  images:
+    name: images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      REGISTRY_TOKEN: ${{ secrets.KYANITE_PUBLISH_TOKEN || secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y buildah jq podman skopeo
+          cargo install just --locked
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Set up mkosi
+        uses: systemd/mkosi@6176a8e85030ad57624d2ca2b659bdea1e6168b8
+
+      - name: Build builder image
+        run: podman build --file containers/builder/Containerfile --tag localhost/kyanite-builder:ci containers/builder
+
+      - name: Build packages
+        run: |
+          mkdir -p packages/repo/x86_64 packages/repo/aarch64
+          chmod -R a+rwX packages
+          KYANITE_USE_BUILDER=1 KYANITE_BUILDER_IMAGE=localhost/kyanite-builder:ci just packages
+
+      - name: Build base and workstation
+        run: |
+          set -euxo pipefail
+          just build base
+          just build workstation
+          for name in base workstation; do
+            output="$(find mkosi.output -maxdepth 1 -type d -name "kyanite-${name}_*" \
+              -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-)"
+            test -n "$output"
+            sudo podman load -i "$output"
+            image="$(sudo podman images --format '{{.ID}}' --sort created | head -1)"
+            sudo podman tag "$image" "localhost/kyanite-${name}:raw"
+          done
+
+      # bootc-base-imagectl rechunk is the supported rechunker; rootless
+      # podman cannot use it, so the rechunk runs with root podman storage.
+      - name: Rechunk images
+        run: |
+          set -euxo pipefail
+          for name in base workstation; do
+            sudo podman run --rm --privileged \
+              -v /var/lib/containers:/var/lib/containers \
+              quay.io/centos-bootc/centos-bootc:stream10 \
+              /usr/libexec/bootc-base-imagectl rechunk \
+              "localhost/kyanite-${name}:raw" \
+              "localhost/kyanite-${name}:chunked"
+          done
+
+      - name: Lint images
+        run: |
+          set -euxo pipefail
+          for name in base workstation; do
+            sudo env IMAGE_FULL="localhost/kyanite-${name}:chunked" just lint
+          done
+
+      # Publishing is opt-in: only the upstream repository on a non-fork event
+      # with a registry token may push. Image names are lowercase by design.
+      - name: Log in to registry
+        if: ${{ github.event_name != 'pull_request' && github.event.repository.fork == false && env.REGISTRY_TOKEN != '' }}
+        run: |
+          printf '%s' "$REGISTRY_TOKEN" | \
+            sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Annotate and push
+        if: ${{ github.event_name != 'pull_request' && github.event.repository.fork == false && env.REGISTRY_TOKEN != '' }}
+        run: |
+          set -euxo pipefail
+          for name in base workstation; do
+            ctr="$(sudo buildah from "localhost/kyanite-${name}:chunked")"
+            sudo buildah config --annotation containers.bootc=1 "$ctr"
+            sudo buildah commit --rm "$ctr" \
+              "ghcr.io/huntedraven7/kyanite-${name}:latest"
+            sudo podman push "ghcr.io/huntedraven7/kyanite-${name}:latest"
+          done

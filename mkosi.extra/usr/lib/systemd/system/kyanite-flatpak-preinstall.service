@@ -1,0 +1,28 @@
+[Unit]
+Description=Preinstall declared Flatpak applications on first boot
+Documentation=man:flatpak-preinstall(1)
+DefaultDependencies=no
+Wants=network-online.target
+After=network-online.target
+After=local-fs.target
+Before=multi-user.target
+Conflicts=shutdown.target
+# Exit status 1 skips the unit cleanly on Flatpak builds without preinstall.
+ExecCondition=/usr/bin/sh -c '/usr/bin/flatpak preinstall --help >/dev/null 2>&1'
+StartLimitIntervalSec=600
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/share/kyanite/flatpak/remotes.sh
+ExecStart=/usr/bin/flatpak preinstall -y
+RemainAfterExit=true
+TimeoutStartSec=900
+Restart=on-failure
+RestartSec=60
+IOSchedulingClass=idle
+IOWeight=10
+Nice=19
+
+[Install]
+WantedBy=multi-user.target

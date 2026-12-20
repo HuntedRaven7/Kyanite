@@ -1,0 +1,22 @@
+[Unit]
+Description=Install OS-managed Homebrew preinstalls once per Brewfile revision
+After=network-online.target graphical-session.target
+Wants=network-online.target
+ConditionUser=!@system
+ConditionUser=!gdm
+ConditionPathExists=/home/linuxbrew/.linuxbrew/bin/brew
+StartLimitIntervalSec=600
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+Slice=background.slice
+IOWeight=10
+ExecStart=/usr/bin/brew-preinstall
+RemainAfterExit=true
+Restart=on-failure
+RestartSec=60
+TimeoutStartSec=900
+
+[Install]
+WantedBy=graphical-session.target

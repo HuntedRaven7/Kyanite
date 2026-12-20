@@ -1,0 +1,7 @@
+# greetd configuration for the Sway workstation session.
+[terminal]
+vt = 1
+
+[default_session]
+command = "tuigreet --time --cmd sway"
+user = "greeter"
