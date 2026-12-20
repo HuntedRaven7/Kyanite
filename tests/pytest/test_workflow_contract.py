@@ -50,6 +50,14 @@ def test_build_images_pins_mkosi_action(repo_root):
     assert all(re.fullmatch(r"[0-9a-f]{40}", sha) for sha in matches)
 
 
+def test_build_images_runs_on_pull_requests_without_publishing(repo_root):
+    text = workflow_text(repo_root, "build-images.yml")
+    assert re.search(r"(?m)^\s+pull_request:\s*$", text)
+    conditions = re.findall(r"(?m)^\s+if: (.+)$", text)
+    assert len(conditions) == 2
+    assert all("github.event_name != 'pull_request'" in condition for condition in conditions)
+
+
 def test_workflows_are_free_of_forbidden_names(repo_root):
     for name in WORKFLOWS:
         text = workflow_text(repo_root, name)
